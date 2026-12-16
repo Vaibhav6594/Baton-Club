@@ -51,3 +51,7 @@ To run the tests against a deployed site instead, set `BASE`, for example `BASE=
 ## Safety notes
 
 The link is the key: anyone with a group's invite link can see the group and join until it is closed. The API caps how many groups and photos one address can create per hour, checks every change against the member's personal code, and the pages send a Content-Security-Policy and refuse to be framed by other sites.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
