@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { memberStats, standings, outcome, periods, todayIn, addDays, nextSetter, potState, editableKeys } from '../public/logic.js';
+const B = (process.env.BASE || 'http://localhost:8787') + '/api/';
+const post = async (p, b) => { const r = await fetch(B + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json()) }; };
+const get = async p => (await fetch(B + p)).json();
+// logic
+const mo = { id: 'm', kind: 'checkin', cadence: 'monthly', scoring: 'best', startDate: '2027-01-01', endDate: '2027-01-31' };
+assert.equal(periods(mo).length, 1);
+const A = { id: 'a', name: 'A', checkins: { m: { m1: { at: 'x' } } }, votes: { m: { 'fav|m1': 'b' } } };
+const Bm = { id: 'b', name: 'B', checkins: { m: { m1: { at: 'x' } } }, votes: { m: { 'fav|m1': 'a' } } };
+const C = { id: 'c', name: 'C', checkins: { m: { m1: { at: 'x' } } }, votes: { m: { 'fav|m1': 'a' } } };
+let o = outcome(mo, [A, Bm, C], '2027-02-01'); assert.equal(o.winner.name, 'A'); assert.equal(o.rows[0].wins, 1);
+const sc = { id: 's', kind: 'score', cadence: 'weekly', better: 'low', slipFee: 2, startDate: '2027-01-01', endDate: '2027-01-14' };
+const x = { id: 'x', name: 'X', logs: { s: { w1: 25, w2: 24 } } }, y = { id: 'y', name: 'Y', logs: { s: { w1: 22 } } }, z = { id: 'z', name: 'Z', logs: { s: { w1: 30, w2: 29 } } };
+o = outcome(sc, [x, y, z], '2027-01-20');
+assert.deepEqual(o.rows.map(r => r.name), ['X', 'Z', 'Y']); assert.equal(o.owes.name, 'Y'); assert.equal(o.pot, 2);
+const pool = { id: 'p', kind: 'pool', cadence: 'daily', goal: 100, startDate: '2027-01-01', endDate: '2027-01-10' };
+o = outcome(pool, [{ id: 'a', name: 'A', logs: { p: { '2027-01-01': 60 } } }, { id: 'b', name: 'B', logs: { p: { '2027-01-02': 50 } } }], '2027-01-03');
+assert.equal(o.poolTotal, 110); assert.ok(o.poolDone);
+const bingo = { id: 'g', kind: 'bingo', squares: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], startDate: '2027-01-01', endDate: '2027-01-31' };
+const bm = { id: 'a', name: 'A', checkins: { g: { b0: {}, b4: {}, b8: {} } } };
+const bs = memberStats(bingo, bm, '2027-01-05', [bm]); assert.equal(bs.lines, 1); assert.equal(bs.total, 3);
+assert.ok(editableKeys(bingo, '2027-01-05').has('b8'));
+const prev = { id: 'q', kind: 'count', nextPicker: 'winner', start: 1, step: 0, startDate: '2027-01-01', endDate: '2027-01-02' };
+const w1 = { id: 'a', name: 'A', logs: { q: { '2027-01-01': 1, '2027-01-02': 1 } } }, w2 = { id: 'b', name: 'B', logs: { q: {} } };
+assert.equal(nextSetter([prev], [w1, w2], '2027-01-02').pending, true);
+assert.equal(nextSetter([prev], [w1, w2], '2027-01-03').name, 'A');
+const potch = { ...prev, potAmount: 10, potEndings: ['winner', 'split'] };
+const ps = potState(potch, [{ ...w1, pot: { q: { vote: 'winner', paid: true } } }, { ...w2, pot: { q: { vote: 'winner' } } }], '2027-01-03');
+assert.equal(ps.total, 20); assert.equal(ps.ending, 'winner'); assert.equal(ps.goesTo[0].name, 'A'); assert.equal(ps.paid.length, 1);
+console.log('rules logic ok');
+// API
+const tz = 'Europe/Berlin', today = todayIn(tz);
+let r = await post('groups', { groupName: 'Claude test rules (ignore)', yourName: 'V', tz, chapter: { kind: 'checkin', scoring: 'best', proof: 'photo', cadence: 'weekly', name: 'Pitch', nextPicker: 'winner', slipFee: 2, potAmount: 10, potEndings: ['winner', 'dinner', 'bogus'], startDate: addDays(today, -1), endDate: addDays(today, 12) } });
+assert.equal(r.status, 200, JSON.stringify(r));
+const g = r.group.id, me = { memberId: r.member.id, token: r.token }, ch = r.group.chapters[0];
+assert.deepEqual(ch.potEndings, ['winner', 'dinner']); assert.equal(ch.scoring, 'best'); assert.equal(ch.proof, 'photo');
+r = await post(`groups/${g}/join`, { name: 'M', potChapter: ch.id, potVote: 'dinner' }); assert.equal(r.member.pot[ch.id].vote, 'dinner');
+const m = { memberId: r.member.id, token: r.token };
+r = await post(`groups/${g}/checkin`, { ...me, chapterId: ch.id, period: 'w1', note: 'no photo' }); assert.equal(r.status, 400);
+const px = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
+r = await post(`groups/${g}/checkin`, { ...me, chapterId: ch.id, period: 'w1', note: 'pitch', photo: px }); assert.equal(r.status, 200, JSON.stringify(r));
+r = await post(`groups/${g}/vote`, { ...m, chapterId: ch.id, period: 'w1', targetId: me.memberId, fav: me.memberId }); assert.equal(r.status, 200, JSON.stringify(r));
+r = await post(`groups/${g}/vote`, { ...me, chapterId: ch.id, period: 'w1', targetId: m.memberId, fav: m.memberId }); assert.equal(r.status, 400); // M has no entry
+r = await post(`groups/${g}/pot`, { ...me, chapterId: ch.id, paid: true }); assert.equal(r.status, 400); // not in yet
+r = await post(`groups/${g}/pot`, { ...me, chapterId: ch.id, vote: 'winner' }); assert.equal(r.status, 200);
+r = await post(`groups/${g}/pot`, { ...m, chapterId: ch.id, paid: true }); assert.equal(r.status, 200);
+r = await post(`groups/${g}/avatar`, { ...m, photo: px }); assert.ok(r.member.avatar);
+r = await post(`groups/${g}/chapter`, { ...m, chapter: { kind: 'pool', name: 'Km', goal: 300, unit: 'km', startDate: addDays(today, 13), endDate: addDays(today, 30) } });
+assert.equal(r.status, 400); assert.match(r.error, /winner picks/);
+const full = await get('groups/' + g);
+const st = standings(full.group.chapters[0], full.members, today);
+assert.equal(st[0].favs, 1);
+const pv = potState(full.group.chapters[0], full.members, today); assert.equal(pv.total, 20); assert.equal(pv.paid.length, 1);
+// score + pool + bingo via API
+r = await post('groups', { groupName: 'Claude test rules2 (ignore)', yourName: 'V', tz, chapter: { kind: 'bingo', name: 'B', squares: 'a\nb\nc\nd', startDate: today, endDate: addDays(today, 20) } });
+assert.equal(r.status, 200, JSON.stringify(r));
+r = await post(`groups/${r.group.id}/checkin`, { memberId: r.member.id, token: r.token, chapterId: r.group.chapters[0].id, period: 'b3', note: 'x' }); assert.equal(r.status, 200);
+r = await post('groups', { groupName: 'Claude test rules3 (ignore)', yourName: 'V', tz, chapter: { kind: 'score', better: 'low', name: '5k', unit: 'min', cadence: 'daily', startDate: today, endDate: addDays(today, 20) } });
+const g3 = r.group.id, c3 = r.group.chapters[0].id, me3 = { memberId: r.member.id, token: r.token };
+r = await post(`groups/${g3}/log`, { ...me3, chapterId: c3, period: today, count: 24.5 }); assert.equal(r.member.logs[c3][today], 24.5);
+r = await post(`groups/${g3}/log`, { ...me3, chapterId: c3, period: today, clear: true }); assert.equal(r.member.logs[c3][today], undefined);
+console.log('rules api ok', g);

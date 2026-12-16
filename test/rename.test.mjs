@@ -1,0 +1,14 @@
+const B = process.env.BASE || 'http://localhost:8787';
+const post = async (p, b) => { const r = await fetch(B + '/api/' + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return [r.status, await r.json()]; };
+const today = new Date().toISOString().slice(0, 10);
+const [s1, a] = await post('groups', { groupName: 'Claude test rename (ignore)', yourName: 'A', tz: 'Europe/Berlin', chapter: { kind: 'count', name: 'Push-ups', start: 10, step: 10, startDate: today, endDate: today, unit: 'push-ups' } });
+const g = a.group.id;
+console.log('create', s1, 'setBy=creator', a.group.chapters[0].setBy === a.member.id, 'createdBy', a.group.createdBy === a.member.id);
+const [s2, b] = await post(`groups/${g}/join`, { name: 'B' });
+console.log('join', s2);
+const [s3, r3] = await post(`groups/${g}/groupname`, { memberId: b.member.id, token: b.token, name: 'Hijack' });
+console.log('B rename ->', s3, r3.error);
+const [s4, r4] = await post(`groups/${g}/groupname`, { memberId: a.member.id, token: a.token, name: 'Ten-a-Day Club' });
+console.log('A rename ->', s4, r4.group?.name);
+const r5 = await (await fetch(`${B}/api/groups/${g}`)).json();
+console.log('name now', (r5.group || r5).name);

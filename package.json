@@ -1,0 +1,17 @@
+{
+  "name": "baton-club",
+  "version": "1.0.0",
+  "description": "A shared board for monthly challenges among friends",
+  "scripts": {
+    "start": "node test/server.mjs",
+    "test": "for f in test/*.test.mjs; do node $f || exit 1; done"
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "@netlify/functions": "^7.0.0"
+  },
+  "type": "module",
+  "private": true
+}

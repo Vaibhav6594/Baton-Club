@@ -1,0 +1,5 @@
+node_modules/
+.netlify/
+demo-img/
+.DS_Store
+.env*
