@@ -55,3 +55,7 @@ The link is the key: anyone with a group's invite link can see the group and joi
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
+
+## iPhone app
+
+A React Native (Expo) version of the app lives in [`mobile/`](mobile/). It uses the same backend, so groups are shared between the website and the app.

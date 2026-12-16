@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Baton Club",
+    "slug": "baton-club",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "batonclub",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#05090c",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "club.baton.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Baton Club uses your photos for your profile picture and the posts you share with your group.",
+        "NSCameraUsageDescription": "Baton Club uses the camera so you can snap a photo for your group.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "club.baton.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#05090c",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#05090c"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Baton Club uses your photos for your profile picture and the posts you share with your group.",
+          "cameraPermission": "Baton Club uses the camera so you can snap a photo for your group."
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
